@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STARFALL CARTOGRAPHER — chart the Reach</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #04060d;
+    color: #dfe8ee;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    overflow: hidden;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; }
+  header {
+    display: flex; align-items: center; gap: 18px;
+    padding: 8px 14px;
+    background: linear-gradient(90deg, #0a1428, #0d1f3c 60%, #0a1428);
+    border-bottom: 1px solid #1e3a5c;
+    flex: 0 0 auto;
+  }
+  header h1 {
+    font-family: "Consolas", "SF Mono", monospace;
+    font-size: 19px; letter-spacing: 2px; color: #ffd27a; white-space: nowrap;
+  }
+  header h1 small { display: block; font-size: 10px; letter-spacing: 3px; color: #7ad7ff; }
+  .res { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .res .r { font-family: "Consolas", monospace; font-size: 13px; white-space: nowrap; }
+  .res .r b { color: #ffd27a; }
+  .res .r .lbl { color: #7d93a8; font-size: 10px; letter-spacing: 1px; display: block; }
+  .bars { display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+  .barwrap { display: flex; align-items: center; gap: 6px; font-family: monospace; font-size: 10px; color: #7d93a8; }
+  .bar { flex: 1; height: 7px; background: #12203a; border: 1px solid #1e3a5c; }
+  .bar span { display: block; height: 100%; background: #6fe8c9; }
+  #fuel-bar { background: #ffd27a; }
+  #main { display: flex; flex: 1 1 auto; min-height: 0; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; background: #050914; }
+  #game { display: block; background: #050914; cursor: crosshair; }
+  #toast {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    background: rgba(10, 20, 40, 0.92); border: 1px solid #ffd27a; color: #ffd27a;
+    font-family: monospace; font-size: 13px; padding: 6px 14px; border-radius: 3px;
+    transition: opacity 0.4s; pointer-events: none; white-space: nowrap; z-index: 5;
+  }
+  #trade {
+    position: absolute; right: 12px; top: 12px; width: 300px; z-index: 6;
+    background: rgba(8, 16, 34, 0.97); border: 1px solid #7ad7ff; padding: 12px;
+    font-size: 13px; display: none;
+  }
+  #trade h3 { font-family: monospace; color: #7ad7ff; letter-spacing: 2px; margin-bottom: 8px; }
+  #trade p { margin: 4px 0; color: #c9d6e2; }
+  #trade .row { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+  #trade h4 { font-family: monospace; color: #ffd27a; margin: 10px 0 4px; font-size: 12px; letter-spacing: 1px; }
+  #upgrades { display: flex; flex-direction: column; gap: 4px; }
+  button {
+    font-family: monospace; font-size: 12px; cursor: pointer;
+    background: #12203a; color: #dfe8ee; border: 1px solid #2a4a6e; padding: 7px 10px;
+  }
+  button:hover:not(:disabled) { background: #1c3358; border-color: #7ad7ff; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.on { background: #3a2f10; border-color: #ffd27a; color: #ffd27a; }
+  button.upg { text-align: left; font-size: 11px; }
+  button.upg span { color: #7d93a8; }
+  button.upg.owned { border-color: #6fe8c9; color: #6fe8c9; }
+  #side {
+    flex: 0 0 348px; display: flex; flex-direction: column; gap: 8px;
+    padding: 8px; background: #070d1c; border-left: 1px solid #1e3a5c; overflow-y: auto;
+  }
+  #side section {
+    background: #0a1428; border: 1px solid #1e3a5c; padding: 8px 10px; flex: 0 0 auto;
+  }
+  #side h2 {
+    font-family: monospace; font-size: 11px; letter-spacing: 2px; color: #7ad7ff;
+    margin-bottom: 6px; border-bottom: 1px solid #1e3a5c; padding-bottom: 4px;
+  }
+  #side h2 .right { float: right; color: #ffd27a; }
+  #minimap { width: 100%; height: 150px; display: block; background: #0a1226; }
+  #log { list-style: none; font-size: 12px; line-height: 1.45; max-height: 168px; overflow-y: auto; }
+  #log li { padding: 3px 0; border-bottom: 1px solid #12203a; color: #c9d6e2; }
+  #log .lt { color: #ffd27a; font-family: monospace; font-size: 10px; margin-right: 5px; }
+  #missions { list-style: none; font-size: 12px; }
+  #missions li { padding: 4px 0; border-bottom: 1px solid #12203a; }
+  #missions li.done { color: #6fe8c9; }
+  #missions .mp { color: #ffd27a; font-family: monospace; }
+  #missions .bar { display: block; height: 4px; background: #12203a; margin-top: 3px; }
+  #missions .bar span { display: block; height: 100%; background: #7ad7ff; }
+  #missions i { font-style: normal; color: #7d93a8; font-size: 11px; }
+  #target { font-size: 12px; line-height: 1.5; min-height: 44px; }
+  #target .dim { color: #7d93a8; }
+  .kv { font-size: 12px; line-height: 1.6; color: #c9d6e2; }
+  .kv b { color: #ffd27a; font-family: monospace; }
+  footer {
+    flex: 0 0 auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 8px 14px; background: #070d1c; border-top: 1px solid #1e3a5c;
+  }
+  footer .keys { font-size: 11px; color: #7d93a8; font-family: monospace; margin-left: auto; }
+  footer .keys b { color: #c9d6e2; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: #1e3a5c; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>STARFALL CARTOGRAPHER<small>VOIDCHART ENGINE · THE REACH</small></h1>
+    <div class="res">
+      <span class="r"><span class="lbl">CREDITS</span><b id="r-credits">120</b> cr</span>
+      <span class="r"><span class="lbl">FUEL</span><b id="r-fuel">64 / 100</b></span>
+      <span class="r"><span class="lbl">ORE</span><b id="r-ore">6 / 40</b></span>
+      <span class="r"><span class="lbl">SURVEY DATA</span><b id="r-data">0</b></span>
+      <span class="r"><span class="lbl">HULL</span><b id="r-hull">100%</b></span>
+      <span class="r"><span class="lbl">SYSTEM</span><b id="r-system">SOLARA</b></span>
+      <span class="r"><span class="lbl">TIME</span><b id="r-clock">Sol 1 · 08:05</b></span>
+    </div>
+    <div class="bars">
+      <div class="barwrap">FUEL <span class="bar"><span id="fuel-bar" style="width:64%"></span></span></div>
+      <div class="barwrap">HULL <span class="bar"><span id="hull-bar" style="width:100%"></span></span></div>
+      <div class="barwrap" style="color:#ffd27a"><span id="r-rank">ROOKIE · — MEDAL</span></div>
+    </div>
+  </header>
+
+  <div id="main">
+    <div id="stage">
+      <canvas id="game"></canvas>
+      <div id="toast" style="opacity:0"></div>
+      <div id="trade">
+        <h3>◆ TRADE &amp; OUTFIT <button id="btn-close-trade" style="float:right;padding:2px 8px">✕</button></h3>
+        <p id="trade-credits">120 credits</p>
+        <p id="trade-ore">6 ore · sells at 12 cr each</p>
+        <div class="row">
+          <button id="btn-sell-10">SELL 10 ORE</button>
+          <button id="btn-sell-ore">SELL ALL ORE</button>
+        </div>
+        <p id="trade-fuel">64 / 100 fuel · 3 cr each</p>
+        <div class="row">
+          <button id="btn-buy-fuel">BUY 25 FUEL</button>
+          <button id="btn-buy-fuel-full">FILL TANKS</button>
+        </div>
+        <h4>SHIP UPGRADES</h4>
+        <div id="upgrades"></div>
+        <div class="row" id="pirate-row">
+          <button id="btn-pay">PAY OFF PIRATE — 80 cr (P)</button>
+        </div>
+      </div>
+    </div>
+
+    <aside id="side">
+      <section>
+        <h2>STAR MAP <span class="right" id="r-medals">No medals yet</span></h2>
+        <canvas id="minimap"></canvas>
+        <div class="kv" style="margin-top:4px">Rank: <b id="r-rank2">ROOKIE</b> · Charted: <b id="r-charted">0 planets · 0 sites</b></div>
+      </section>
+      <section>
+        <h2>TARGET</h2>
+        <div id="target"><span class="dim">No target. Click a planet or site to autopilot there.</span></div>
+      </section>
+      <section>
+        <h2>CAPTAIN'S LOG <span class="right">what was found</span></h2>
+        <ul id="log"></ul>
+      </section>
+      <section>
+        <h2>MISSIONS</h2>
+        <ul id="missions"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <button id="btn-scan">SCAN (S)</button>
+    <button id="btn-mine">MINE (M)</button>
+    <button id="btn-travel">TRAVEL</button>
+    <button id="btn-trade">TRADE (T)</button>
+    <button id="btn-view">GALAXY CHART (G)</button>
+    <button id="btn-mute">SOUND: ON</button>
+    <button id="btn-restart">NEW RUN</button>
+    <span class="keys"><b>WASD / ←↑→↓</b> thrust · <b>SPACE</b> brake · click planet = autopilot · click system = route · <b>ENTER</b> burn</span>
+  </footer>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
